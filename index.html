@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Search Algorithm Visualizer</title>
+    <style>
+        :root {
+            --cell-size: min(32px, calc(80vw / 24));
+            --border-color: #bbb;
+            --bg: #f5f8ff;
+            --wall: #333;
+            --start: #36b953;
+            --goal: #e44343;
+            --visited: #79c4ff;
+            --frontier: #b0d8ff;
+            --path: #ffd761;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Inter, Arial, sans-serif;
+            background: linear-gradient(180deg, #eef4ff 0%, #ffffff 100%);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: min(1200px, 100%);
+            display: grid;
+            gap: 20px;
+        }
+
+        .topbar,
+        .panel {
+            background: rgba(255, 255, 255, 0.92);
+            border-radius: 24px;
+            box-shadow: 0 26px 60px rgba(15, 40, 80, 0.12);
+            padding: 24px;
+            backdrop-filter: blur(10px);
+        }
+
+        .topbar {
+            display: grid;
+            gap: 18px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 2rem;
+            letter-spacing: -0.03em;
+            color: #102a43;
+        }
+
+        .controls {
+            display: grid;
+            gap: 14px;
+        }
+
+        .grid-row {
+            display: grid;
+            grid-template-columns: repeat(20, var(--cell-size));
+            justify-content: center;
+            gap: 2px;
+            background: rgba(16, 42, 67, 0.12);
+            border: 1px solid rgba(16, 42, 67, 0.1);
+            border-radius: 16px;
+            overflow: hidden;
+            padding: 6px;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            border: 1px solid rgba(16, 42, 67, 0.08);
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35);
+        }
+
+        .cell:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(16, 42, 67, 0.08);
+        }
+
+        .cell.wall { background: var(--wall); }
+        .cell.start { background: linear-gradient(135deg, #2fcf79 0%, #36b953 100%); box-shadow: 0 0 14px rgba(54, 185, 83, 0.3); }
+        .cell.goal { background: linear-gradient(135deg, #ff5f6d 0%, #e44343 100%); box-shadow: 0 0 14px rgba(228, 67, 67, 0.3); }
+        .cell.visited { background: linear-gradient(135deg, #8dc9ff 0%, #79c4ff 100%); }
+        .cell.frontier { background: linear-gradient(135deg, #d9ebff 0%, #b0d8ff 100%); }
+        .cell.path { background: linear-gradient(135deg, #fff7a8 0%, #ffd761 100%); }
+
+        .cell.wall { background: var(--wall); }
+        .cell.start { background: var(--start); }
+        .cell.goal { background: var(--goal); }
+        .cell.visited { background: var(--visited); }
+        .cell.frontier { background: var(--frontier); }
+        .cell.path { background: var(--path); }
+
+        .button-group,
+        .mode-group,
+        .footer {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+
+        button,
+        select,
+        input[type="range"] {
+            border: none;
+            border-radius: 14px;
+            padding: 14px 18px;
+            font-size: 0.98rem;
+            background: white;
+            color: #102a43;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+        }
+
+        button {
+            background: linear-gradient(135deg, #2a8cff 0%, #5b9dff 100%);
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 14px 28px rgba(41, 96, 255, 0.17);
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 18px 30px rgba(41, 96, 255, 0.22);
+        }
+
+        button.secondary {
+            background: #f5f8ff;
+            color: #102a43;
+            box-shadow: 0 10px 18px rgba(16, 42, 67, 0.08);
+        }
+
+        button.secondary:hover {
+            background: #e8efff;
+        }
+
+        select,
+        input[type="range"] {
+            box-shadow: 0 10px 22px rgba(16, 42, 67, 0.07);
+        }
+
+        label {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            background: rgba(244, 248, 255, 0.9);
+            border: 1px solid rgba(16, 42, 67, 0.08);
+            font-size: 0.95rem;
+            color: #334e68;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+
+        label:hover {
+            transform: translateY(-1px);
+            background: rgba(233, 241, 255, 0.95);
+        }
+
+        label input {
+            accent-color: #2a8cff;
+            margin: 0;
+            width: 18px;
+            height: 18px;
+        }
+
+        button:hover,
+        select:hover,
+        input[type="range"]:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(16, 42, 67, 0.08);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: default;
+            transform: none;
+            box-shadow: none;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.95rem;
+            color: #334e68;
+        }
+
+        .status {
+            display: grid;
+            gap: 10px;
+            padding: 20px;
+            border-radius: 22px;
+            background: linear-gradient(135deg, rgba(244, 248, 255, 0.96), rgba(239, 246, 255, 0.98));
+            border: 1px solid rgba(78, 120, 255, 0.12);
+        }
+
+        .status span {
+            display: block;
+            font-size: 0.96rem;
+            color: #1f334d;
+        }
+
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(120px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px;
+            background: rgba(246, 251, 255, 0.95);
+            border-radius: 14px;
+            border: 1px solid rgba(16, 42, 67, 0.08);
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.7);
+        }
+
+        .legend-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            box-shadow: 0 0 0 1px rgba(16, 42, 67, 0.08);
+        }
+
+        .legend-dot.wall { background: var(--wall); }
+        .legend-dot.start { background: var(--start); }
+        .legend-dot.goal { background: var(--goal); }
+        .legend-dot.visited { background: var(--visited); }
+        .legend-dot.frontier { background: var(--frontier); }
+        .legend-dot.path { background: var(--path); }
+
+        .hint {
+            margin: 0;
+            color: #627d98;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 760px) {
+            .grid-row { grid-template-columns: repeat(20, minmax(24px, 1fr)); }
+            .container { padding: 0; }
+            .topbar, .panel { padding: 16px; }
+            .button-group { flex-direction: column; align-items: stretch; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="topbar">
+            <div>
+                <h1>Search Algorithm Visualizer</h1>
+                <p class="hint">Click a mode, then click cells to place start, goal, or walls. Run an algorithm to watch the search unfold.</p>
+            </div>
+
+            <div class="controls">
+                <div class="mode-group">
+                    <label><input type="radio" name="paintMode" value="wall" checked /> Paint Walls</label>
+                    <label><input type="radio" name="paintMode" value="start" /> Set Start</label>
+                    <label><input type="radio" name="paintMode" value="goal" /> Set Goal</label>
+                </div>
+                <div class="button-group">
+                    <button id="startButton">Start Visualization</button>
+                    <button id="resetButton" class="secondary">Reset Path</button>
+                    <button id="clearButton" class="secondary">Clear Grid</button>
+                </div>
+            </div>
+            <div class="legend">
+                <div class="legend-item"><div class="legend-dot start"></div><span>Start Node</span></div>
+                <div class="legend-item"><div class="legend-dot goal"></div><span>Goal Node</span></div>
+                <div class="legend-item"><div class="legend-dot wall"></div><span>Wall</span></div>
+                <div class="legend-item"><div class="legend-dot path"></div><span>Final Path</span></div>
+                <div class="legend-item"><div class="legend-dot visited"></div><span>Visited</span></div>
+                <div class="legend-item"><div class="legend-dot frontier"></div><span>Frontier</span></div>
+            </div>
+
+            <div class="controls">
+                <label>
+                    Algorithm
+                    <select id="algorithmSelect">
+                        <option value="bfs">Breadth-First Search</option>
+                        <option value="dfs">Depth-First Search</option>
+                        <option value="dijkstra">Dijkstra's Algorithm</option>
+                        <option value="astar">A* Search</option>
+                    </select>
+                </label>
+                <label>
+                    <input type="checkbox" id="diagonalToggle" /> Allow diagonal movement
+                </label>
+                <label>
+                    Speed
+                    <input id="speedRange" type="range" min="10" max="120" value="50" />
+                </label>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div id="grid" class="grid-row"></div>
+        </div>
+
+        <div class="panel status">
+            <span><strong>Start:</strong> <span id="startStatus">Not set</span></span>
+            <span><strong>Goal:</strong> <span id="goalStatus">Not set</span></span>
+            <span><strong>Path length:</strong> <span id="pathLength">0</span></span>
+            <span><strong>Algorithm speed:</strong> <span id="speedValue">50</span> ms</span>
+        </div>
+    </div>
+
+    <script>
+        const rows = 20;
+        const cols = 20;
+        const gridElement = document.getElementById('grid');
+        const startButton = document.getElementById('startButton');
+        const resetButton = document.getElementById('resetButton');
+        const clearButton = document.getElementById('clearButton');
+        const algorithmSelect = document.getElementById('algorithmSelect');
+        const diagonalToggle = document.getElementById('diagonalToggle');
+        const speedRange = document.getElementById('speedRange');
+        const speedValue = document.getElementById('speedValue');
+        const startStatus = document.getElementById('startStatus');
+        const goalStatus = document.getElementById('goalStatus');
+        const pathLength = document.getElementById('pathLength');
+
+        let grid = [];
+        let isRunning = false;
+        let currentMode = 'wall';
+        let startPos = null;
+        let goalPos = null;
+
+        function createGrid() {
+            grid = [];
+            gridElement.innerHTML = '';
+            for (let r = 0; r < rows; r++) {
+                const row = [];
+                for (let c = 0; c < cols; c++) {
+                    const cell = {
+                        row: r,
+                        col: c,
+                        type: 'empty',
+                        element: document.createElement('div'),
+                    };
+                    cell.element.className = 'cell';
+                    cell.element.dataset.row = r;
+                    cell.element.dataset.col = c;
+                    cell.element.addEventListener('click', () => handleCellClick(cell));
+                    gridElement.appendChild(cell.element);
+                    row.push(cell);
+                }
+                grid.push(row);
+            }
+        }
+
+        function handleCellClick(cell) {
+            if (isRunning) return;
+            if (currentMode === 'wall') {
+                if (cell.type === 'start' || cell.type === 'goal') return;
+                cell.type = cell.type === 'wall' ? 'empty' : 'wall';
+            } else if (currentMode === 'start') {
+                if (cell.type === 'goal' || cell.type === 'wall') return;
+                if (startPos) {
+                    grid[startPos.row][startPos.col].type = 'empty';
+                }
+                startPos = { row: cell.row, col: cell.col };
+                cell.type = 'start';
+            } else if (currentMode === 'goal') {
+                if (cell.type === 'start' || cell.type === 'wall') return;
+                if (goalPos) {
+                    grid[goalPos.row][goalPos.col].type = 'empty';
+                }
+                goalPos = { row: cell.row, col: cell.col };
+                cell.type = 'goal';
+            }
+            refreshGrid();
+            updateStatus();
+        }
+
+        function refreshGrid() {
+            for (const row of grid) {
+                for (const cell of row) {
+                    cell.element.className = 'cell';
+                    cell.element.classList.add(cell.type);
+                }
+            }
+        }
+
+        function updateStatus() {
+            startStatus.textContent = startPos ? `(${startPos.row}, ${startPos.col})` : 'Not set';
+            goalStatus.textContent = goalPos ? `(${goalPos.row}, ${goalPos.col})` : 'Not set';
+            pathLength.textContent = '0';
+            speedValue.textContent = speedRange.value;
+        }
+
+        function clearGrid() {
+            if (isRunning) return;
+            startPos = null;
+            goalPos = null;
+            pathLength.textContent = '0';
+            for (const row of grid) {
+                for (const cell of row) {
+                    cell.type = 'empty';
+                }
+            }
+            refreshGrid();
+            updateStatus();
+        }
+
+        function resetPath() {
+            if (isRunning) return;
+            for (const row of grid) {
+                for (const cell of row) {
+                    if (cell.type === 'visited' || cell.type === 'frontier' || cell.type === 'path') {
+                        cell.type = 'empty';
+                    }
+                }
+            }
+            if (startPos) grid[startPos.row][startPos.col].type = 'start';
+            if (goalPos) grid[goalPos.row][goalPos.col].type = 'goal';
+            refreshGrid();
+            pathLength.textContent = '0';
+        }
+
+        function getNeighbors(cell) {
+            const directions = [
+                { dr: -1, dc: 0 },
+                { dr: 1, dc: 0 },
+                { dr: 0, dc: -1 },
+                { dr: 0, dc: 1 },
+            ];
+            if (diagonalToggle.checked) {
+                directions.push(
+                    { dr: -1, dc: -1 },
+                    { dr: -1, dc: 1 },
+                    { dr: 1, dc: -1 },
+                    { dr: 1, dc: 1 }
+                );
+            }
+            const neighbors = [];
+            for (const { dr, dc } of directions) {
+                const nr = cell.row + dr;
+                const nc = cell.col + dc;
+                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                    const neighbor = grid[nr][nc];
+                    if (neighbor.type !== 'wall' && neighbor.type !== 'start') {
+                        neighbors.push(neighbor);
+                    }
+                }
+            }
+            return neighbors;
+        }
+
+        function manhattan(a, b) {
+            return Math.abs(a.row - b.row) + Math.abs(a.col - b.col);
+        }
+
+        function buildPath(cameFrom, endCell) {
+            const path = [];
+            let current = endCell;
+            while (current && cameFrom[`${current.row}-${current.col}`]) {
+                current = cameFrom[`${current.row}-${current.col}`];
+                if (current && current.type !== 'start') {
+                    path.push(current);
+                }
+            }
+            return path.reverse();
+        }
+
+        async function visualizeSearch() {
+            if (!startPos || !goalPos) {
+                alert('Please set both a start and a goal node before running the algorithm.');
+                return;
+            }
+            if (isRunning) return;
+            resetPath();
+            isRunning = true;
+            startButton.disabled = true;
+            resetButton.disabled = true;
+            clearButton.disabled = true;
+
+            const startCell = grid[startPos.row][startPos.col];
+            const goalCell = grid[goalPos.row][goalPos.col];
+            const algorithm = algorithmSelect.value;
+            const delay = Number(speedRange.value);
+
+            let found = false;
+            let cameFrom = {};
+            let path = [];
+            const visitedSet = new Set();
+
+            if (algorithm === 'bfs') {
+                const queue = [startCell];
+                visitedSet.add(`${startCell.row}-${startCell.col}`);
+                while (queue.length > 0 && !found) {
+                    const current = queue.shift();
+                    if (current !== startCell) current.type = 'visited';
+                    const neighbors = getNeighbors(current);
+                    for (const neighbor of neighbors) {
+                        const key = `${neighbor.row}-${neighbor.col}`;
+                        if (visitedSet.has(key)) continue;
+                        visitedSet.add(key);
+                        cameFrom[key] = current;
+                        if (neighbor !== goalCell) neighbor.type = 'frontier';
+                        if (neighbor === goalCell) {
+                            found = true;
+                            break;
+                        }
+                        queue.push(neighbor);
+                    }
+                    refreshGrid();
+                    await sleep(delay);
+                }
+            } else if (algorithm === 'dfs') {
+                const stack = [startCell];
+                visitedSet.add(`${startCell.row}-${startCell.col}`);
+                while (stack.length > 0 && !found) {
+                    const current = stack.pop();
+                    if (current !== startCell) current.type = 'visited';
+                    const neighbors = getNeighbors(current).reverse();
+                    for (const neighbor of neighbors) {
+                        const key = `${neighbor.row}-${neighbor.col}`;
+                        if (visitedSet.has(key)) continue;
+                        visitedSet.add(key);
+                        cameFrom[key] = current;
+                        if (neighbor !== goalCell) neighbor.type = 'frontier';
+                        if (neighbor === goalCell) {
+                            found = true;
+                            break;
+                        }
+                        stack.push(neighbor);
+                    }
+                    refreshGrid();
+                    await sleep(delay);
+                }
+            } else if (algorithm === 'dijkstra' || algorithm === 'astar') {
+                const openList = [];
+                const costSoFar = {};
+                const startKey = `${startCell.row}-${startCell.col}`;
+                costSoFar[startKey] = 0;
+                openList.push({ cell: startCell, priority: 0 });
+
+                while (openList.length > 0 && !found) {
+                    openList.sort((a, b) => a.priority - b.priority);
+                    const { cell: current } = openList.shift();
+                    const currentKey = `${current.row}-${current.col}`;
+                    if (current !== startCell && current !== goalCell) current.type = 'visited';
+
+                    if (current === goalCell) {
+                        found = true;
+                        break;
+                    }
+
+                    for (const neighbor of getNeighbors(current)) {
+                        const newCost = costSoFar[currentKey] + 1;
+                        const neighborKey = `${neighbor.row}-${neighbor.col}`;
+                        if (!(neighborKey in costSoFar) || newCost < costSoFar[neighborKey]) {
+                            costSoFar[neighborKey] = newCost;
+                            cameFrom[neighborKey] = current;
+                            let priority = newCost;
+                            if (algorithm === 'astar') {
+                                priority += manhattan(neighbor, goalCell);
+                            }
+                            if (neighbor !== goalCell) neighbor.type = 'frontier';
+                            openList.push({ cell: neighbor, priority });
+                        }
+                    }
+                    refreshGrid();
+                    await sleep(delay);
+                }
+            }
+
+            if (found) {
+                path = buildPath(cameFrom, goalCell);
+                path.forEach(cell => {
+                    if (cell.type !== 'start' && cell.type !== 'goal') cell.type = 'path';
+                });
+                pathLength.textContent = path.length;
+            } else {
+                alert('No path was found. Try clearing walls or enabling diagonal movement.');
+                pathLength.textContent = '0';
+            }
+
+            refreshGrid();
+            isRunning = false;
+            startButton.disabled = false;
+            resetButton.disabled = false;
+            clearButton.disabled = false;
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        document.querySelectorAll('input[name="paintMode"]').forEach(radio => {
+            radio.addEventListener('change', event => {
+                currentMode = event.target.value;
+            });
+        });
+
+        startButton.addEventListener('click', visualizeSearch);
+        resetButton.addEventListener('click', resetPath);
+        clearButton.addEventListener('click', clearGrid);
+        speedRange.addEventListener('input', () => {
+            speedValue.textContent = speedRange.value;
+        });
+
+        createGrid();
+        refreshGrid();
+        updateStatus();
+    </script>
+</body>
+</html>
